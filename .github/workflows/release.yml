@@ -1,0 +1,43 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-and-release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build
+        run: npm run build
+
+      - name: Package tarball
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          mkdir -p pkg/assets
+          cp dist/index.js pkg/index.js
+          cp extension.json pkg/package.json
+          if [ -d assets ]; then cp -r assets/* pkg/assets/ || true; fi
+          tar -czf "vicinae-fd-search-${TAG}.tar.gz" -C pkg .
+
+      - name: Publish release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: vicinae-fd-search-${{ github.ref_name }}.tar.gz
+          generate_release_notes: true
